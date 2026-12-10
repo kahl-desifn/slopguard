@@ -1,0 +1,22 @@
+binary: slopguard 0.1.0
+ok 01  clean project exits 0
+ok 02  clean project reports 2 existing
+ok 03  hallucinated project exits 1
+ok 04  hallucinated project names the package
+ok 05  json output reports two dependencies
+ok 06  json lists the missing package
+ok 07  uncached offline dependency is unknown and does not fail the run
+ok 08  --fail-on unknown fails the run
+ok 09  live lookup confirms the real crate
+ok 10  live lookup rejects the fake crate
+ok 11  dead code scan exits 1
+ok 12  dead code scan names the orphan
+ok 13  --allow keeps the run green
+ok 14  pr analysis exits 0
+ok 15  pr counts two changed files
+ok 16  pr names the changed manifest
+ok 17  pr fails when hand-written lines exceed the limit
+ok 18  cache reports its entry count
+ok 19  cache clears
+----
+e2e: 19 checks, 0 failures

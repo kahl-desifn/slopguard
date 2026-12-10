@@ -1,0 +1,10 @@
+MISSING  cargo  totally-not-a-real-crate-xyzzy    declared in fixtures/project-hallucinated/Cargo.toml
+checked 2 dependencies: 1 exist, 1 missing, 0 unknown
+exit=1
+{
+  "status": "exists",
+  "checked_at": 1796932268
+}{
+  "status": "missing",
+  "checked_at": 1796932268
+}
