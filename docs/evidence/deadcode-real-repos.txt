@@ -1,0 +1,12 @@
+# dead code on real repositories (2026-12-10T20:19:40Z)
+# before = exemption only for top-level tests/, examples/, benches/
+# after  = exemption for any test/examples/benches/fuzz directory segment and test file suffixes
+express  scanned=142  after=0   
+flask    scanned=83   after=0   
+ripgrep  scanned=105  after=0   
+serde    scanned=208  after=0   
+
+before: serde 110/208, express 20/142, ripgrep 5/105, flask 0/83 (every flag inspected was a test, example, bench or fuzz target)
+
+## recall: 10 orphan files injected into a copy of ripgrep
+detected 10 of 10, other flags: 0

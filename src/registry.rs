@@ -98,9 +98,24 @@ impl HttpRegistry {
             Ecosystem::Cargo => format!("https://crates.io/api/v1/crates/{name}"),
             Ecosystem::Npm => format!("https://registry.npmjs.org/{name}"),
             Ecosystem::Pypi => format!("https://pypi.org/pypi/{name}/json"),
-            Ecosystem::Go => format!("https://proxy.golang.org/{name}/@latest"),
+            Ecosystem::Go => format!("https://proxy.golang.org/{}/@latest", encode_go_path(&name)),
         }
     }
+}
+
+/// Case-encode a Go module path the way `proxy.golang.org` expects: every
+/// uppercase ASCII letter becomes `!` plus its lowercase form.
+pub fn encode_go_path(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for ch in path.chars() {
+        if ch.is_ascii_uppercase() {
+            out.push('!');
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
 }
 
 fn build_agent(timeout: Duration) -> Result<ureq::Agent> {
@@ -210,6 +225,18 @@ mod tests {
             dev: false,
             manifest: "Cargo.toml".to_string(),
         }
+    }
+
+    #[test]
+    fn encodes_uppercase_go_module_paths() {
+        assert_eq!(
+            encode_go_path("github.com/BurntSushi/toml"),
+            "github.com/!burnt!sushi/toml"
+        );
+        assert_eq!(
+            encode_go_path("github.com/spf13/cobra"),
+            "github.com/spf13/cobra"
+        );
     }
 
     #[test]

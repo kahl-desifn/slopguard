@@ -1,14 +1,7 @@
-test registry::tests::offline_without_cache_is_unknown ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
 
-     Running unittests src/main.rs (target/debug/build/slopguard/46ae245687a193ca/out/slopguard-46ae245687a193ca)
-
-running 0 tests
-
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-
-     Running tests/registry_http.rs (target/debug/build/slopguard/9b1ce50acfe19d60/out/registry_http-9b1ce50acfe19d60)
+     Running tests/registry_http.rs (target/debug/build/slopguard/41a55fffec2a460c/out/registry_http-41a55fffec2a460c)
 
 running 3 tests
 test distinguishes_real_from_hallucinated_packages ... ok

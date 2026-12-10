@@ -57,6 +57,9 @@ struct DepsArgs {
     /// Emit JSON instead of text
     #[arg(long)]
     json: bool,
+    /// How many registry lookups may be in flight at once
+    #[arg(long, default_value_t = 8)]
+    concurrency: usize,
     /// Which finding fails the run
     #[arg(long, value_enum, default_value_t = FailOn::Missing)]
     fail_on: FailOn,
@@ -159,13 +162,7 @@ fn run_deps(args: &DepsArgs) -> Result<u8> {
     let http = HttpRegistry::new(Duration::from_secs(args.timeout_secs))
         .context("building the HTTP registry client")?;
     let registry = Cached::new(http, store, args.offline);
-    let mut findings = Vec::new();
-    for dependency in &dependencies {
-        let verdict = registry
-            .check(dependency)
-            .with_context(|| format!("checking {}", dependency.name))?;
-        findings.push(report::finding(dependency, verdict));
-    }
+    let findings = check_all(&registry, &dependencies, args.concurrency)?;
     let report = DepReport::from_findings(findings);
     if args.json {
         println!("{}", serde_json::to_string_pretty(&report)?);
@@ -178,6 +175,60 @@ fn run_deps(args: &DepsArgs) -> Result<u8> {
         FailOn::Unknown => !report.missing.is_empty() || !report.unknown.is_empty(),
     };
     Ok(u8::from(failed))
+}
+
+/// Check every dependency, spreading registry lookups across worker threads.
+///
+/// Registry answers are network-bound and independent, so a repository with
+/// hundreds of dependencies would otherwise spend most of its time waiting.
+/// Results are re-ordered to match the manifest order.
+fn check_all(
+    registry: &(dyn Registry + Sync),
+    dependencies: &[manifest::Dependency],
+    concurrency: usize,
+) -> Result<Vec<report::DepFinding>> {
+    if dependencies.is_empty() {
+        return Ok(Vec::new());
+    }
+    // The work is network-bound, so the worker count is a request budget rather
+    // than a CPU count: one core can keep many sockets waiting at once.
+    let workers = concurrency.clamp(1, 32).min(dependencies.len());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let collected = std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(workers);
+        for _ in 0..workers {
+            handles.push(scope.spawn(|| {
+                let mut local: Vec<(usize, Result<report::DepFinding>)> = Vec::new();
+                loop {
+                    let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(dependency) = dependencies.get(index) else {
+                        break;
+                    };
+                    let outcome = registry
+                        .check(dependency)
+                        .map(|verdict| report::finding(dependency, verdict))
+                        .map_err(|err| anyhow::anyhow!("checking {}: {err}", dependency.name));
+                    local.push((index, outcome));
+                }
+                local
+            }));
+        }
+        let mut merged: Vec<(usize, Result<report::DepFinding>)> = Vec::new();
+        for handle in handles {
+            match handle.join() {
+                Ok(local) => merged.extend(local),
+                Err(_) => return Err(anyhow::anyhow!("a registry worker thread panicked")),
+            }
+        }
+        Ok(merged)
+    })?;
+    let mut ordered = collected;
+    ordered.sort_by_key(|(index, _)| *index);
+    let mut findings = Vec::with_capacity(ordered.len());
+    for (_, outcome) in ordered {
+        findings.push(outcome?);
+    }
+    Ok(findings)
 }
 
 fn run_deadcode(args: &DeadcodeArgs) -> Result<u8> {

@@ -289,7 +289,7 @@ fn parse_requirement_line(line: &str, manifest: &str, dev: bool) -> Option<Depen
         .unwrap_or(without_comment)
         .trim();
     let name_part = without_marker
-        .split(['=', '<', '>', '~', '!', '[', ' ', '('])
+        .split(|c: char| c.is_whitespace() || matches!(c, '=' | '<' | '>' | '~' | '!' | '[' | '('))
         .next()
         .unwrap_or_default()
         .trim();

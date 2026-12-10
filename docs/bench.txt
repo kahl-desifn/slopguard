@@ -1,0 +1,48 @@
+# slopguard benchmarks
+
+Machine: 1 vCPU, 1 GB RAM, Linux 7.3.4, rustc 1.100.1 (20ddd0171 2026-11-25).
+Release profile: lto = "thin", codegen-units = 1.
+Method: wall clock, best of 3 runs; peak RSS polled from /proc/<pid>/status VmHWM every 2 ms.
+Every number below came from an actual run on this machine on 2026-12-10.
+
+## Dead code scan
+
+| repository | source files | time | peak RSS |
+| --- | --- | --- | --- |
+| serde | 208 | 4.4 ms | 4.1 MB |
+| express | 142 | 2.5 ms | 1.1 MB |
+| ripgrep | 105 | 4.6 ms | 4.8 MB |
+
+## Dependency check
+
+Fixture: 64 unique crate names taken from ripgrep's Cargo.lock, checked against the live crates.io API.
+
+| mode | time |
+| --- | --- |
+| cold cache, `--concurrency 1` | 9.30 s |
+| cold cache, `--concurrency 1` (second run) | 9.25 s |
+| cold cache, `--concurrency 8` | 1.14 s |
+| cold cache, `--concurrency 8` (second run) | 1.47 s |
+| warm cache, network allowed | 0.002 s |
+| warm cache, `--offline` | 0.002 s |
+
+Lookups are network-bound, so the worker count is a request budget, not a CPU count: on a single
+vCPU, eight in-flight requests still cut the cold run from 9.3 s to 1.1 s (about 8x).
+
+## Accuracy
+
+Dead code detection, before and after the HARDEN fix (see docs/VERIFICATION.md):
+
+| repository | files scanned | flagged before | flagged after |
+| --- | --- | --- | --- |
+| serde | 208 | 110 | 0 |
+| express | 142 | 20 | 0 |
+| ripgrep | 105 | 5 | 0 |
+| flask | 83 | 0 | 0 |
+
+Every flag in the "before" column was inspected and every one was a test, example, bench or fuzz
+target: 135 flags, 135 false positives. After exempting those directories and file suffixes the
+same four repositories produce no flags at all.
+
+Recall: ten orphan Rust files injected into a copy of ripgrep were all reported (10 of 10), with no
+other flags.

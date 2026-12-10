@@ -52,6 +52,30 @@ const ENTRY_FILES: [&str; 11] = [
     "__init__.py",
 ];
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
+/// Directory names whose contents are entry points by construction: each file
+/// there is compiled or executed on its own rather than imported by another file.
+const TEST_DIRS: [&str; 8] = [
+    "test",
+    "tests",
+    "examples",
+    "benches",
+    "fuzz",
+    "fuzz_targets",
+    "__tests__",
+    "fixtures",
+];
+/// File suffixes that mark a test or example regardless of its directory.
+const TEST_FILE_SUFFIXES: [&str; 9] = [
+    "_test.rs",
+    "_tests.rs",
+    "_test.py",
+    "_spec.rs",
+    ".test.ts",
+    ".test.tsx",
+    ".test.js",
+    ".spec.js",
+    ".spec.ts",
+];
 
 /// Scan `root` for source files that no other source file refers to.
 ///
@@ -138,13 +162,16 @@ fn is_exempt(rel: &str) -> bool {
     if ENTRY_FILES.contains(&name) {
         return true;
     }
-    if name.ends_with("_test.rs") || name.ends_with("_test.py") || name.ends_with(".test.ts") {
+    if TEST_FILE_SUFFIXES
+        .iter()
+        .any(|suffix| name.ends_with(suffix))
+    {
         return true;
     }
-    rel.starts_with("tests/")
-        || rel.starts_with("examples/")
-        || rel.starts_with("benches/")
-        || rel.starts_with("fixtures/")
+    if name.starts_with("test_") {
+        return true;
+    }
+    rel.split('/').any(|segment| TEST_DIRS.contains(&segment))
 }
 
 #[cfg(test)]
@@ -170,6 +197,22 @@ mod tests {
             .map(|f| f.path.as_str())
             .collect();
         assert_eq!(paths, ["src/orphan_module.rs"]);
+    }
+
+    #[test]
+    fn ignores_nested_test_directories() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let nested = dir.path().join("crate/tests/regression");
+        fs::create_dir_all(&nested).expect("mkdir");
+        fs::write(nested.join("issue2565.rs"), "#[test] fn t() {}\n").expect("write");
+        fs::create_dir_all(dir.path().join("crate/benches")).expect("mkdir");
+        fs::write(
+            dir.path().join("crate/benches/workloads.rs"),
+            "fn main() {}\n",
+        )
+        .expect("write");
+        let report = scan(dir.path()).expect("scan");
+        assert!(report.unreferenced.is_empty());
     }
 
     #[test]

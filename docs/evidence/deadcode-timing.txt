@@ -1,0 +1,5 @@
+# timing and peak memory, release binary, best of 3 (2026-12-10T20:19:48Z)
+# peak RSS read from VmHWM while the process runs (2 ms polling)
+deadcode serde (208 files)        4.4 ms   peak RSS     4.1 MB
+deadcode express (142 files)      2.5 ms   peak RSS     1.1 MB
+deadcode ripgrep (105 files)      4.6 ms   peak RSS     4.8 MB
