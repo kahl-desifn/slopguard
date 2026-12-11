@@ -1,0 +1,45 @@
+name: slopguard
+description: Fail a pull request on hallucinated dependencies, dead code or bloat
+author: kahl-desifn
+branding:
+  icon: shield
+  color: purple
+inputs:
+  path:
+    description: Directory to check
+    required: false
+    default: "."
+  fail-on:
+    description: Which dependency finding fails the run (missing, unknown, none)
+    required: false
+    default: "missing"
+  max-added:
+    description: Hand-written added lines allowed before the PR check fails
+    required: false
+    default: "800"
+  base:
+    description: Base revision for the PR check; skipped when empty
+    required: false
+    default: ""
+  head:
+    description: Head revision for the PR check
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@stable
+    - name: Build slopguard
+      shell: bash
+      run: cargo install --path "$GITHUB_ACTION_PATH" --locked
+    - name: Check dependencies
+      shell: bash
+      run: slopguard deps "${{ inputs.path }}" --fail-on "${{ inputs.fail-on }}"
+    - name: Check for dead code
+      shell: bash
+      run: slopguard deadcode "${{ inputs.path }}"
+    - name: Check PR size
+      if: ${{ inputs.base != '' && inputs.head != '' }}
+      shell: bash
+      run: slopguard pr "${{ inputs.path }}" --base "${{ inputs.base }}" --head "${{ inputs.head }}" --max-added "${{ inputs.max-added }}"
